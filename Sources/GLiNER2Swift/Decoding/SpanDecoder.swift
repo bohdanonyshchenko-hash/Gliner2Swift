@@ -91,10 +91,15 @@ public struct SpanDecoder {
         // First, evaluate the scores to Swift-accessible values
         MLX.eval(scores)
 
+        // Pull every cell out in one bulk transfer instead of one MLX->Swift bridge per cell —
+        // this loop runs once per candidate label per sample, so at typical seqLen/widthDim this
+        // was tens of thousands of individual `.item()` calls per input.
+        let flatScores = scores.asArray(Float.self)
+
         // Iterate over all positions
         for start in 0..<seqLen {
             for width in 0..<widthDim {
-                let score = Float(scores[start, width].item(Float32.self))
+                let score = flatScores[start * widthDim + width]
 
                 guard score >= threshold else { continue }
 
